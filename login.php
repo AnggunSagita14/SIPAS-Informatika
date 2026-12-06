@@ -6,10 +6,11 @@ require_once "config/database.php";
 
 $error = "";
 $error_jejak = "";
-$hasil_jejak = null;
 $tampilkan_modal = false;
 
-// Proses Login Admin
+// ========================================
+// PROSES LOGIN ADMIN
+// ========================================
 if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["login_admin"])) {
 
     $email = trim($_POST["email"] ?? "");
@@ -49,81 +50,53 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["login_admin"])) {
     }
 }
 
-// Proses Jejak Surat
+// ========================================
+// PROSES JEJAK SURAT BERDASARKAN NIM
+// ========================================
 if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["aksi_jejak"])) {
 
     $tampilkan_modal = true;
+    $nim = trim($_POST["nim"] ?? "");
 
-    $kode_surat = strtoupper(trim($_POST["kode_surat"] ?? ""));
-    $kode_akses = trim($_POST["kode_akses"] ?? "");
+    if ($nim == "") {
 
-    if ($kode_surat == "" || $kode_akses == "") {
-
-        $error_jejak = "Kode Surat dan Kode Akses wajib diisi.";
+        $error_jejak = "NIM wajib diisi.";
 
     } else {
 
-        $sql = "SELECT
-            a.id_application,
-            a.kode_surat,
-            a.kode_akses_hash,
-            a.tujuan_pengajuan,
-            a.tanggal_pengajuan,
-            a.status_pengajuan,
-            a.catatan_admin,
-            u.nama_lengkap,
-            u.nim,
-            COALESCE(
-                lt.nama_surat,
-                a.jenis_surat_lainnya
-            ) AS nama_surat,
-            il.nomor_surat,
-            il.tanggal_terbit,
-            il.file_surat
-        FROM applications a
-        JOIN users u
-            ON a.id_user = u.id_user
-        LEFT JOIN letter_types lt
-            ON a.id_letter_type = lt.id_letter_type
-        LEFT JOIN issued_letters il
-            ON a.id_application = il.id_application
-        WHERE a.kode_surat = :kode_surat
-        LIMIT 1";
+        // Memeriksa apakah NIM terdaftar sebagai mahasiswa
+        $sql = "SELECT id_user, nama_lengkap, nim
+                FROM users
+                WHERE nim = :nim
+                AND nim IS NOT NULL
+                AND TRIM(nim) <> ''
+                LIMIT 1";
 
         $stmt = $conn->prepare($sql);
         $stmt->execute([
-            ':kode_surat' => $kode_surat
+            ':nim' => $nim
         ]);
 
-        $data = $stmt->fetch(PDO::FETCH_ASSOC);
+        $mahasiswa = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if (
-    $data &&
-    $data["kode_akses_hash"] !== null &&
-    password_verify($kode_akses, $data["kode_akses_hash"])
-) {
-    $_SESSION["jejak_application_id"] = $data["id_application"];
+        if ($mahasiswa) {
 
-    header("Location: jejak_surat.php");
-    exit;
+            // Menyimpan NIM untuk pencarian Jejak Surat
+            unset($_SESSION["jejak_application_id"]);
 
-} else {
-    $error_jejak = "Kode Surat atau Kode Akses tidak sesuai.";
-}
+            $_SESSION["jejak_nim"] = $mahasiswa["nim"];
+
+            header("Location: jejak_surat.php");
+            exit;
+
+        } else {
+
+            $error_jejak = "NIM tidak ditemukan. Silakan periksa kembali NIM Anda.";
+
+        }
     }
 }
-
-$status = [
-    "draft" => "Draft",
-    "menunggu_verifikasi" => "Menunggu Verifikasi",
-    "perlu_perbaikan" => "Perlu Perbaikan",
-    "menunggu_persetujuan" => "Menunggu Persetujuan",
-    "disetujui" => "Disetujui",
-    "ditolak" => "Ditolak",
-    "selesai" => "Selesai"
-];
 ?>
-
 
 <!DOCTYPE html>
 <html lang="id">
@@ -258,7 +231,7 @@ $status = [
     }
 </style>
 
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/style.css?v=2">
 </head>
 
 <body>
@@ -368,6 +341,23 @@ $status = [
 
                                 </form>
 
+ <div style="
+    text-align: center;
+    margin-top: 18px;
+    font-size: 13px;
+    color: #64748b;
+">
+    Belum punya akun?
+<a href="registrasi.php" style="
+    color: #2563eb;
+    font-weight: 600;
+    text-decoration: none;
+">
+    Daftar sekarang
+</a>
+
+</div>
+                               
                 <!-- Tombol Jejak Surat -->
                 
 <button
@@ -426,7 +416,9 @@ $status = [
 
         <div class="jejak-modal-body">
 
-            <p>Kode akses diberikan oleh Admin pengelola surat.</p>
+            <p>
+                Masukkan NIM untuk melihat seluruh riwayat pengajuan surat akademik Anda.
+            </p>
 
             <?php if ($error_jejak != ""): ?>
                 <div class="jejak-error">
@@ -434,116 +426,29 @@ $status = [
                 </div>
             <?php endif; ?>
 
-            <form method="POST">
+            <form method="POST" action="">
 
                 <input type="hidden" name="aksi_jejak" value="1">
 
                 <div class="jejak-field">
-                    <label for="kode_surat">Kode Surat</label>
+                    <label for="nim">Nomor Induk Mahasiswa (NIM)</label>
+
                     <input
                         type="text"
-                        id="kode_surat"
-                        name="kode_surat"
-                        placeholder="Masukkan kode surat..."
-                        value="<?= htmlspecialchars($_POST["kode_surat"] ?? "") ?>"
+                        id="nim"
+                        name="nim"
+                        placeholder="Masukkan NIM Anda..."
+                        value="<?= htmlspecialchars($_POST["nim"] ?? "") ?>"
                         required
-                    >
-                </div>
-
-                <div class="jejak-field">
-                    <label for="kode_akses">Kode Akses</label>
-                    <input
-                        type="password"
-                        id="kode_akses"
-                        name="kode_akses"
-                        placeholder="Masukkan kode akses..."
-                        required
+                        autocomplete="off"
                     >
                 </div>
 
                 <button type="submit" class="btn-cari-jejak">
-                    Cari
+                    Cari Jejak Surat
                 </button>
 
             </form>
-
-            <?php if ($hasil_jejak): ?>
-
-                <div class="jejak-result">
-
-                    <h4>Informasi Pengajuan</h4>
-
-                    <p><strong>Kode Surat:</strong>
-                        <?= htmlspecialchars($hasil_jejak["kode_surat"]) ?>
-                    </p>
-
-                    <p><strong>Nama:</strong>
-                        <?= htmlspecialchars($hasil_jejak["nama_lengkap"]) ?>
-                    </p>
-
-                    <p><strong>NIM:</strong>
-                        <?= htmlspecialchars($hasil_jejak["nim"] ?? "-") ?>
-                    </p>
-
-                    <p><strong>Jenis Surat:</strong>
-                        <?= htmlspecialchars($hasil_jejak["nama_surat"] ?? "-") ?>
-                    </p>
-
-                    <p><strong>Tanggal Pengajuan:</strong>
-                        <?= date("d-m-Y", strtotime($hasil_jejak["tanggal_pengajuan"])) ?>
-                    </p>
-
-                    <p><strong>Status:</strong>
-                        <?= htmlspecialchars(
-                            $status[$hasil_jejak["status_pengajuan"]]
-                            ?? $hasil_jejak["status_pengajuan"]
-                        ) ?>
-                    </p>
-
-                    <?php if (
-                        $hasil_jejak["catatan_admin"] &&
-                        $hasil_jejak["status_pengajuan"] == "perlu_perbaikan"
-                    ): ?>
-                        <p><strong>Catatan Admin:</strong>
-                            <?= nl2br(htmlspecialchars($hasil_jejak["catatan_admin"])) ?>
-                        </p>
-                    <?php endif; ?>
-
-                    <?php if (!empty($hasil_jejak["nomor_surat"])): ?>
-
-    <p>
-        <strong>Nomor Surat:</strong>
-        <?= htmlspecialchars($hasil_jejak["nomor_surat"]) ?>
-    </p>
-
-    <p>
-        <strong>Tanggal Terbit:</strong>
-        <?= date("d-m-Y", strtotime($hasil_jejak["tanggal_terbit"])) ?>
-    </p>
-
-    <?php if (!empty($hasil_jejak["file_surat"])): ?>
-
-        <a
-            href="uploads/surat/<?= rawurlencode(basename($hasil_jejak["file_surat"])) ?>"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="btn-cari-jejak"
-            style="
-                display: inline-block;
-                text-decoration: none;
-                margin-top: 10px;
-            "
-        >
-            Unduh Surat (PDF)
-        </a>
-
-    <?php endif; ?>
-
-<?php endif; ?>
-
-                </div>
-
-            <?php endif; ?>
 
         </div>
     </div>
