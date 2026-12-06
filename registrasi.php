@@ -4,33 +4,33 @@ require_once "config/database.php";
 
 $error = "";
 
-// Periksa apakah akun Admin sudah terdaftar
+// Cek apakah Admin sudah terdaftar
 $cek_admin = $conn->prepare("
-    SELECT id_user
-    FROM users
-    WHERE id_role = 1
-      AND email IS NOT NULL
-      AND password IS NOT NULL
+    SELECT u.id_user
+    FROM users u
+    JOIN roles r ON u.id_role = r.id_role
+    WHERE LOWER(TRIM(r.nama_role)) = 'admin'
+      AND (u.nim IS NULL OR TRIM(u.nim) = '')
     LIMIT 1
 ");
 $cek_admin->execute();
 
 $admin_terdaftar = (bool) $cek_admin->fetch(PDO::FETCH_ASSOC);
 
-// Halaman tetap ditampilkan meskipun Admin sudah terdaftar
+// Proses registrasi
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if ($admin_terdaftar) {
-        $error = "Akun Admin sudah terdaftar. Registrasi hanya digunakan untuk setup awal.";
-
+        $error = "Akun Administrator SIPAS sudah terdaftar. Registrasi tidak dapat dilakukan.";
     } else {
+
         $nama = trim($_POST["nama_lengkap"] ?? "");
         $email = trim($_POST["email"] ?? "");
         $password = $_POST["password"] ?? "";
         $konfirmasi = $_POST["konfirmasi_password"] ?? "";
 
         if ($nama === "" || $email === "" || $password === "") {
-            $error = "Semua kolom wajib diisi.";
+            $error = "Semua data wajib diisi.";
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $error = "Format email tidak valid.";
         } elseif (strlen($password) < 8) {
@@ -39,36 +39,49 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $error = "Konfirmasi password tidak sesuai.";
         } else {
             try {
-                $password_hash = password_hash(
-                    $password,
-                    PASSWORD_DEFAULT
-                );
-
-                $stmt = $conn->prepare("
-                    UPDATE users
-                    SET nama_lengkap = :nama,
-                        email = :email,
-                        password = :password,
-                        status_akun = 'aktif'
-                    WHERE id_user = 1
-                      AND id_role = 1
+                $cek_role = $conn->prepare("
+                    SELECT id_role
+                    FROM roles
+                    WHERE LOWER(nama_role) = 'admin'
+                    LIMIT 1
                 ");
+                $cek_role->execute();
+                $role = $cek_role->fetch(PDO::FETCH_ASSOC);
 
-                $stmt->execute([
-                    "nama" => $nama,
-                    "email" => $email,
-                    "password" => $password_hash
-                ]);
+                if (!$role) {
+                    $error = "Role Admin tidak ditemukan.";
+                } else {
+                    $cek_email = $conn->prepare("
+                        SELECT id_user FROM users
+                        WHERE email = ?
+                        LIMIT 1
+                    ");
+                    $cek_email->execute([$email]);
 
-                if ($stmt->rowCount() === 1) {
-                    header("Location: login.php?registrasi=berhasil");
-                    exit;
+                    if ($cek_email->fetch()) {
+                        $error = "Email sudah digunakan.";
+                    } else {
+                        $hash = password_hash($password, PASSWORD_DEFAULT);
+
+                        $insert = $conn->prepare("
+                            INSERT INTO users
+                            (id_role, nim, nama_lengkap, email, password, status_akun)
+                            VALUES (?, NULL, ?, ?, ?, 'aktif')
+                        ");
+
+                        $insert->execute([
+                            $role["id_role"],
+                            $nama,
+                            $email,
+                            $hash
+                        ]);
+
+                        header("Location: login.php?registrasi=berhasil");
+                        exit;
+                    }
                 }
-
-                $error = "Akun Admin tidak ditemukan atau sudah terdaftar.";
-
             } catch (PDOException $e) {
-                $error = "Email sudah digunakan atau registrasi gagal.";
+                $error = "Registrasi gagal. Periksa kembali struktur database.";
             }
         }
     }
@@ -81,7 +94,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Registrasi Mahasiswa | SIPAS</title>
+    <title>Registrasi Admin | SIPAS</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -594,7 +607,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 <div class="brand">
     <div class="brand-logo">
-    <img src="/SIPAS-Informatika/assets/logo-informatika.png"
+    <img src="/assets/logo-informatika.png"
          alt="Logo Informatika UNTAN">
 </div>
 
