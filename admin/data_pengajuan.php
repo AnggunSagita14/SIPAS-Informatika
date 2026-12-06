@@ -13,7 +13,56 @@ if (
     exit;
 }
 
-// Mengambil seluruh data pengajuan mahasiswa
+// Proses hapus pengajuan
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["hapus_pengajuan"])) {
+    $id_application = (int) $_POST["id_application"];
+
+    try {
+        // Pengajuan yang sudah memiliki surat terbit tidak boleh dihapus
+        $cek = $conn->prepare("
+            SELECT COUNT(*)
+            FROM issued_letters
+            WHERE id_application = ?
+        ");
+        $cek->execute([$id_application]);
+
+        if ($cek->fetchColumn() > 0) {
+            header("Location: data_pengajuan.php?pesan=terbit");
+            exit;
+        }
+
+        $conn->beginTransaction();
+
+        // Menghapus catatan verifikasi terkait pengajuan
+        $hapus_log = $conn->prepare("
+            DELETE FROM approval_logs
+            WHERE id_application = ?
+        ");
+        $hapus_log->execute([$id_application]);
+
+        // Menghapus data pengajuan
+        $hapus = $conn->prepare("
+            DELETE FROM applications
+            WHERE id_application = ?
+        ");
+        $hapus->execute([$id_application]);
+
+        $conn->commit();
+
+        header("Location: data_pengajuan.php?pesan=berhasil");
+        exit;
+
+    } catch (PDOException $e) {
+        if ($conn->inTransaction()) {
+            $conn->rollBack();
+        }
+
+        header("Location: data_pengajuan.php?pesan=gagal");
+        exit;
+    }
+}
+
+// Mengambil seluruh data pengajuan
 $sql = "SELECT
             applications.*,
             users.nama_lengkap,
@@ -86,7 +135,7 @@ function labelStatus($status) {
         table {
             width: 100%;
             border-collapse: collapse;
-            min-width: 750px;
+            min-width: 850px;
         }
 
         th, td {
@@ -125,10 +174,29 @@ function labelStatus($status) {
             text-decoration: none;
             font-size: 12px;
             font-weight: 600;
+            border: none;
+            cursor: pointer;
         }
 
         .detail-link:hover {
             background: #D6E9FA;
+        }
+
+        .btn-hapus {
+            display: inline-block;
+            padding: 7px 12px;
+            background: #FEE2E2;
+            color: #B91C1C;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            margin-left: 4px;
+        }
+
+        .btn-hapus:hover {
+            background: #FECACA;
         }
 
         .kosong {
@@ -136,7 +204,6 @@ function labelStatus($status) {
             padding: 30px;
             color: #64748b;
         }
-
 
         .btn-tambah {
             display: inline-block;
@@ -168,6 +235,27 @@ function labelStatus($status) {
             font-size: 16px;
         }
 
+        .pesan {
+            margin-top: 20px;
+            padding: 12px 15px;
+            border-radius: 7px;
+            font-size: 13px;
+        }
+
+        .pesan-berhasil {
+            background: #DCFCE7;
+            color: #166534;
+        }
+
+        .pesan-gagal {
+            background: #FEE2E2;
+            color: #991B1B;
+        }
+
+        .pesan-info {
+            background: #FEF3C7;
+            color: #92400E;
+        }
     </style>
 </head>
 
@@ -177,18 +265,19 @@ function labelStatus($status) {
 
     <div class="sidebar-header">
         <img
-    src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ9YcTImabDnZNSKtDQ6Tj8eE4NVcJenuOz9DLZuuYAXA&amp;s=10"
-    alt="Logo Informatika"
-    style="
-        width: 45px;
-        height: 45px;
-        object-fit: contain;
-        border-radius: 50%;
-        background: white;
-        padding: 3px;
-        box-sizing: border-box;
-    "
->
+            src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ9YcTImabDnZNSKtDQ6Tj8eE4NVcJenuOz9DLZuuYAXA&amp;s=10"
+            alt="Logo Informatika"
+            style="
+                width: 45px;
+                height: 45px;
+                object-fit: contain;
+                border-radius: 50%;
+                background: white;
+                padding: 3px;
+                box-sizing: border-box;
+            "
+        >
+
         <div>
             <h2>SIPAS</h2>
             <p>INFORMATIKA UNTAN</p>
@@ -257,13 +346,31 @@ function labelStatus($status) {
         </div>
     </header>
 
+    <?php if (isset($_GET["pesan"])): ?>
+        <?php if ($_GET["pesan"] === "berhasil"): ?>
+            <div class="pesan pesan-berhasil">
+                Pengajuan berhasil dihapus.
+            </div>
+        <?php elseif ($_GET["pesan"] === "terbit"): ?>
+            <div class="pesan pesan-info">
+                Pengajuan tidak dapat dihapus karena surat sudah diterbitkan.
+            </div>
+        <?php else: ?>
+            <div class="pesan pesan-gagal">
+                Pengajuan gagal dihapus.
+            </div>
+        <?php endif; ?>
+    <?php endif; ?>
+
+    <div class="table-heading">
+        <h3>Daftar Pengajuan Surat</h3>
+
         <a href="tambah_pengajuan.php" class="btn-tambah">
             + Tambah Pengajuan
         </a>
     </div>
 
     <div class="table-container">
-
 
         <table>
             <thead>
@@ -316,10 +423,29 @@ function labelStatus($status) {
 
                             <td>
                                 <a
-                                    href="detail_pengajuan.php?id=<?= $data['id_application'] ?>"
+                                    href="detail_pengajuan.php?id=<?= (int) $data['id_application'] ?>"
                                     class="detail-link">
                                     Detail
                                 </a>
+
+                                <form
+                                    method="POST"
+                                    style="display:inline;"
+                                    onsubmit="return confirm('Yakin ingin menghapus pengajuan ini? Data pengajuan dan catatan verifikasinya akan dihapus.');"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="id_application"
+                                        value="<?= (int) $data['id_application'] ?>"
+                                    >
+
+                                    <button
+                                        type="submit"
+                                        name="hapus_pengajuan"
+                                        class="btn-hapus">
+                                        Hapus
+                                    </button>
+                                </form>
                             </td>
                         </tr>
 
