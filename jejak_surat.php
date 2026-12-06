@@ -4,82 +4,143 @@ session_start();
 
 require_once "config/database.php";
 
-// Memeriksa apakah mahasiswa sudah melakukan pencarian Jejak Surat
-if (!isset($_SESSION["jejak_application_id"])) {
+// Memastikan NIM sudah dikirim dari halaman login
+if (!isset($_SESSION["jejak_nim"]) || empty($_SESSION["jejak_nim"])) {
     header("Location: login.php");
     exit;
 }
 
-$id_application = $_SESSION["jejak_application_id"];
-
-// Mengambil informasi pengajuan dan surat yang diterbitkan
-$sql = "SELECT
-            a.kode_surat,
-            a.tujuan_pengajuan,
-            a.tanggal_pengajuan,
-            a.status_pengajuan,
-            a.catatan_admin,
-            u.nama_lengkap,
-            u.nim,
-            COALESCE(
-                lt.nama_surat,
-                a.jenis_surat_lainnya
-            ) AS nama_surat,
-            il.nomor_surat,
-            il.tanggal_terbit,
-            il.file_surat
-        FROM applications a
-        JOIN users u
-            ON a.id_user = u.id_user
-        LEFT JOIN letter_types lt
-            ON a.id_letter_type = lt.id_letter_type
-        LEFT JOIN issued_letters il
-            ON a.id_application = il.id_application
-        WHERE a.id_application = :id_application
-        LIMIT 1";
-
-$stmt = $conn->prepare($sql);
-$stmt->execute([
-    ":id_application" => $id_application
-]);
-
-$data = $stmt->fetch(PDO::FETCH_ASSOC);
-
-// Jika data tidak ditemukan
-if (!$data) {
-    unset($_SESSION["jejak_application_id"]);
-    header("Location: login.php");
-    exit;
-}
-
-// Menentukan nama status
-$status = [
-    "draft" => "Draft",
-    "menunggu_verifikasi" => "Menunggu Verifikasi",
-    "perlu_perbaikan" => "Perlu Perbaikan",
-    "menunggu_persetujuan" => "Menunggu Persetujuan",
-    "disetujui" => "Disetujui",
-    "ditolak" => "Ditolak",
-    "selesai" => "Selesai"
-];
-// Menentukan status verifikasi
-if ($data["status_pengajuan"] == "disetujui" ||
-    $data["status_pengajuan"] == "selesai") {
-    $status_verifikasi = "Diterima";
-} elseif ($data["status_pengajuan"] == "ditolak") {
-    $status_verifikasi = "Ditolak";
-} else {
-    $status_verifikasi = "Menunggu Verifikasi";
-}
-// Menentukan lokasi file PDF
-$file_surat = "";
-
-if (!empty($data["file_surat"])) {
-    $file_surat = "uploads/surat/" . basename($data["file_surat"]);
-}
+$nim = $_SESSION["jejak_nim"];
+$id_application = isset($_GET["id"]) ? (int) $_GET["id"] : 0;
 
 function e($value) {
     return htmlspecialchars((string) $value, ENT_QUOTES, "UTF-8");
+}
+
+// Mengambil seluruh pengajuan berdasarkan NIM
+$sql = "SELECT
+            a.id_application,
+            a.tanggal_pengajuan,
+            a.status_pengajuan,
+            COALESCE(lt.nama_surat, a.jenis_surat_lainnya) AS nama_surat
+        FROM applications a
+        JOIN users u ON a.id_user = u.id_user
+        LEFT JOIN letter_types lt
+            ON a.id_letter_type = lt.id_letter_type
+        WHERE u.nim = :nim
+        ORDER BY a.tanggal_pengajuan DESC";
+
+$stmt = $conn->prepare($sql);
+$stmt->execute([":nim" => $nim]);
+$daftar_pengajuan = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+// Mengambil data mahasiswa
+$stmt_mahasiswa = $conn->prepare("
+    SELECT nama_lengkap, nim
+    FROM users
+    WHERE nim = :nim
+    LIMIT 1
+");
+$stmt_mahasiswa->execute([":nim" => $nim]);
+$mahasiswa = $stmt_mahasiswa->fetch(PDO::FETCH_ASSOC);
+
+if (!$mahasiswa) {
+    unset($_SESSION["jejak_nim"]);
+    header("Location: login.php");
+    exit;
+}
+
+// Jika mahasiswa memilih salah satu pengajuan
+$data = null;
+$file_surat = "";
+$status_verifikasi = "";
+
+if ($id_application > 0) {
+
+    $sql_detail = "SELECT
+                a.id_application,
+                a.tujuan_pengajuan,
+                a.tanggal_pengajuan,
+                a.status_pengajuan,
+                a.catatan_admin,
+                u.nama_lengkap,
+                u.nim,
+                COALESCE(
+                    lt.nama_surat,
+                    a.jenis_surat_lainnya
+                ) AS nama_surat,
+                il.nomor_surat,
+                il.tanggal_terbit,
+                il.file_surat
+            FROM applications a
+            JOIN users u ON a.id_user = u.id_user
+            LEFT JOIN letter_types lt
+                ON a.id_letter_type = lt.id_letter_type
+            LEFT JOIN issued_letters il
+                ON a.id_application = il.id_application
+            WHERE a.id_application = :id_application
+              AND u.nim = :nim
+            LIMIT 1";
+
+    $stmt_detail = $conn->prepare($sql_detail);
+    $stmt_detail->execute([
+        ":id_application" => $id_application,
+        ":nim" => $nim
+    ]);
+
+    $data = $stmt_detail->fetch(PDO::FETCH_ASSOC);
+
+    // Memastikan pengajuan benar-benar milik NIM tersebut
+    if (!$data) {
+        header("Location: jejak_surat.php");
+        exit;
+    }
+
+    if (
+        $data["status_pengajuan"] == "disetujui" ||
+        $data["status_pengajuan"] == "selesai"
+    ) {
+        $status_verifikasi = "Diterima";
+    } elseif ($data["status_pengajuan"] == "ditolak") {
+        $status_verifikasi = "Ditolak";
+    } else {
+        $status_verifikasi = "Menunggu Verifikasi";
+    }
+
+    if (!empty($data["file_surat"])) {
+        $file_surat = "uploads/surat/" . basename($data["file_surat"]);
+    }
+}
+
+// Fungsi label status
+function labelStatus($status) {
+    $daftar_status = [
+        "draft" => "Draft",
+        "menunggu_verifikasi" => "Menunggu Verifikasi",
+        "perlu_perbaikan" => "Perlu Perbaikan",
+        "menunggu_persetujuan" => "Menunggu Persetujuan",
+        "disetujui" => "Disetujui",
+        "ditolak" => "Ditolak",
+        "selesai" => "Selesai"
+    ];
+
+    return $daftar_status[$status] ?? ucfirst($status);
+}
+
+function warnaStatus($status) {
+    if ($status == "selesai" || $status == "disetujui") {
+        return "success";
+    }
+
+    if ($status == "ditolak") {
+        return "danger";
+    }
+
+    if ($status == "perlu_perbaikan") {
+        return "warning";
+    }
+
+    return "pending";
 }
 ?>
 
@@ -122,21 +183,15 @@ function e($value) {
             width: 40px;
             height: 40px;
             background: white;
-            color: #2563eb;
             border-radius: 7px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            font-weight: bold;
-            font-size: 17px;
+            overflow: hidden;
         }
 
         .logo img {
-    width: 40px;
-    height: 40px;
-    object-fit: contain;
-    border-radius: 50%;
-}
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
 
         .header h2 {
             font-size: 18px;
@@ -207,14 +262,104 @@ function e($value) {
             color: #475569;
         }
 
+        .student-info {
+            background: #eff6ff;
+            border-radius: 7px;
+            padding: 15px;
+            margin-bottom: 18px;
+            font-size: 13px;
+            line-height: 1.8;
+        }
+
+        .application-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            padding: 16px 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .application-item:last-child {
+            border-bottom: none;
+        }
+
+        .application-name {
+            color: #1e3a8a;
+            font-weight: bold;
+            font-size: 14px;
+            margin-bottom: 7px;
+        }
+
+        .application-date {
+            color: #64748b;
+            font-size: 12px;
+        }
+
         .status {
             display: inline-block;
-            padding: 5px 12px;
+            padding: 5px 11px;
             border-radius: 20px;
+            font-weight: bold;
+            font-size: 11px;
+        }
+
+        .success {
             background: #dcfce7;
             color: #15803d;
-            font-weight: bold;
+        }
+
+        .danger {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .warning {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .pending {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+
+        .btn-detail {
+            display: inline-block;
+            background: #2563eb;
+            color: white;
+            text-decoration: none;
+            padding: 9px 13px;
+            border-radius: 6px;
             font-size: 12px;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .btn-detail:hover {
+            background: #1e40af;
+        }
+
+        .btn-back {
+            display: inline-block;
+            margin-bottom: 18px;
+            color: #2563eb;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        .btn-back:hover {
+            text-decoration: underline;
+        }
+
+        .no-data {
+            padding: 25px;
+            text-align: center;
+            color: #64748b;
+            background: #f8fafc;
+            border-radius: 6px;
+            font-size: 13px;
         }
 
         .pdf-container {
@@ -248,25 +393,12 @@ function e($value) {
             font-weight: bold;
         }
 
-        .btn-download:hover {
-            background: #166534;
-        }
-
         .pdf-viewer {
             width: 100%;
             height: 750px;
             border: none;
             background: white;
             border-radius: 5px;
-        }
-
-        .no-file {
-            padding: 25px;
-            text-align: center;
-            color: #64748b;
-            background: #f8fafc;
-            border-radius: 6px;
-            font-size: 13px;
         }
 
         .footer {
@@ -288,6 +420,11 @@ function e($value) {
                 padding: 15px;
             }
 
+            .application-item {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
             .pdf-viewer {
                 height: 500px;
             }
@@ -300,11 +437,11 @@ function e($value) {
 <header class="header">
     <div class="header-content">
         <div class="logo">
-    <img
-        src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTwzn_3SgDGs1covLp67lIAESYtvhPnZn8Sxa6XDueGjEHCb-CEun2GFTs&s=10"
-        alt="Logo Universitas Tanjungpura"
-    >
-</div>
+            <img
+                src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTwzn_3SgDGs1covLp67lIAESYtvhPnZn8Sxa6XDueGjEHCb-CEun2GFTs&s=10"
+                alt="Logo Universitas Tanjungpura"
+            >
+        </div>
 
         <div>
             <h2>Sistem Informasi Pengajuan dan Pengelolaan Surat</h2>
@@ -315,39 +452,114 @@ function e($value) {
 
 <main class="container">
 
+<?php if ($id_application == 0): ?>
+
+    <div class="page-title">
+        <h2>Jejak Surat</h2>
+        <p>Riwayat pengajuan surat akademik berdasarkan NIM Anda.</p>
+    </div>
+
+    <section class="card">
+        <div class="card-header">
+            Informasi Mahasiswa
+        </div>
+
+        <div class="card-body">
+            <div class="student-info">
+                <strong>Nama Mahasiswa:</strong>
+                <?= e($mahasiswa["nama_lengkap"]) ?><br>
+
+                <strong>NIM:</strong>
+                <?= e($mahasiswa["nim"]) ?><br>
+
+                <strong>Jumlah Pengajuan:</strong>
+                <?= count($daftar_pengajuan) ?> surat
+            </div>
+
+            <h3 style="font-size:15px; color:#1e3a8a; margin-bottom:12px;">
+                Daftar Pengajuan Surat
+            </h3>
+
+            <?php if (count($daftar_pengajuan) > 0): ?>
+
+                <?php foreach ($daftar_pengajuan as $pengajuan): ?>
+
+                    <div class="application-item">
+                        <div>
+                            <div class="application-name">
+                                <?= e($pengajuan["nama_surat"] ?? "-") ?>
+                            </div>
+
+                            <div class="application-date">
+                                Tanggal Pengajuan:
+                                <?= date("d-m-Y", strtotime($pengajuan["tanggal_pengajuan"])) ?>
+                            </div>
+
+                            <br>
+
+                            <span class="status <?= e(warnaStatus($pengajuan["status_pengajuan"])) ?>">
+                                <?= e(labelStatus($pengajuan["status_pengajuan"])) ?>
+                            </span>
+                        </div>
+
+                        <a
+                            href="jejak_surat.php?id=<?= (int) $pengajuan["id_application"] ?>"
+                            class="btn-detail"
+                        >
+                            Lihat Detail
+                        </a>
+                    </div>
+
+                <?php endforeach; ?>
+
+            <?php else: ?>
+
+                <div class="no-data">
+                    Belum terdapat pengajuan surat untuk NIM ini.
+                </div>
+
+            <?php endif; ?>
+        </div>
+    </section>
+
+<?php else: ?>
+
+    <a href="jejak_surat.php" class="btn-back">
+        &larr; Kembali ke Daftar Pengajuan
+    </a>
+
     <div class="page-title">
         <h2>Detail Jejak Surat</h2>
         <p>Informasi proses pengajuan dan surat akademik Anda.</p>
     </div>
 
     <section class="card">
-
         <div class="card-header">
             Detail Pengajuan
         </div>
 
         <div class="card-body">
 
-                    <div class="info-row">
-    <div class="info-label">Pembuat Draf</div>
-    <div>PROGRAM STUDI INFORMATIKA | Fakultas Teknik</div>
-</div>
+            <div class="info-row">
+                <div class="info-label">Pembuat Draf</div>
+                <div>PROGRAM STUDI INFORMATIKA | Fakultas Teknik</div>
+            </div>
 
-<div class="info-row">
-    <div class="info-label">Verifikator</div>
-    <div>
-        EVA FAJA RIPANTI, S.KOM, MMSI, Ph.D
-        – Kepala Program Studi Informatika
-    </div>
-</div>
+            <div class="info-row">
+                <div class="info-label">Verifikator</div>
+                <div>
+                    EVA FAJA RIPANTI, S.KOM, MMSI, Ph.D
+                    – Kepala Program Studi Informatika
+                </div>
+            </div>
 
-<div class="info-row">
-    <div class="info-label">Penanda Tangan</div>
-    <div>
-        EVA FAJA RIPANTI, S.KOM, MMSI, Ph.D
-        – Kepala Program Studi Informatika
-    </div>
-</div>
+            <div class="info-row">
+                <div class="info-label">Penanda Tangan</div>
+                <div>
+                    EVA FAJA RIPANTI, S.KOM, MMSI, Ph.D
+                    – Kepala Program Studi Informatika
+                </div>
+            </div>
 
             <div class="info-row">
                 <div class="info-label">Nama Mahasiswa</div>
@@ -356,7 +568,7 @@ function e($value) {
 
             <div class="info-row">
                 <div class="info-label">NIM</div>
-                <div><?= e($data["nim"] ?? "-") ?></div>
+                <div><?= e($data["nim"]) ?></div>
             </div>
 
             <div class="info-row">
@@ -371,6 +583,13 @@ function e($value) {
                 </div>
             </div>
 
+            <?php if (!empty($data["tujuan_pengajuan"])): ?>
+                <div class="info-row">
+                    <div class="info-label">Tujuan Pengajuan</div>
+                    <div><?= nl2br(e($data["tujuan_pengajuan"])) ?></div>
+                </div>
+            <?php endif; ?>
+
             <?php if (!empty($data["catatan_admin"])): ?>
                 <div class="info-row">
                     <div class="info-label">Catatan Admin</div>
@@ -378,23 +597,25 @@ function e($value) {
                 </div>
             <?php endif; ?>
 
-    <?php if (!empty($data["nomor_surat"])): ?>
-
+            <?php if (!empty($data["nomor_surat"])): ?>
                 <div class="info-row">
                     <div class="info-label">Tanggal Terbit</div>
                     <div>
-                        <?= date("d-m-Y", strtotime($data["tanggal_terbit"])) ?>
+                        <?= !empty($data["tanggal_terbit"])
+                            ? date("d-m-Y", strtotime($data["tanggal_terbit"]))
+                            : "-" ?>
                     </div>
                 </div>
             <?php endif; ?>
-<div class="info-row">
-    <div class="info-label">Status Verifikasi</div>
-    <div>
-        <span class="status">
-            <?= e($status_verifikasi) ?>
-        </span>
-    </div>
-</div>
+
+            <div class="info-row">
+                <div class="info-label">Status Verifikasi</div>
+                <div>
+                    <span class="status <?= e(warnaStatus($data["status_pengajuan"])) ?>">
+                        <?= e($status_verifikasi) ?>
+                    </span>
+                </div>
+            </div>
 
         </div>
     </section>
@@ -402,13 +623,11 @@ function e($value) {
     <?php if (!empty($file_surat)): ?>
 
         <section class="card">
-
             <div class="card-header">
                 Dokumen Surat
             </div>
 
             <div class="card-body">
-
                 <div class="pdf-container">
 
                     <div class="pdf-toolbar">
@@ -431,11 +650,26 @@ function e($value) {
                     ></iframe>
 
                 </div>
+            </div>
+        </section>
 
+    <?php else: ?>
+
+        <section class="card">
+            <div class="card-header">
+                Dokumen Surat
+            </div>
+
+            <div class="card-body">
+                <div class="no-data">
+                    Dokumen surat belum diterbitkan oleh Admin.
+                </div>
             </div>
         </section>
 
     <?php endif; ?>
+
+<?php endif; ?>
 
 </main>
 
