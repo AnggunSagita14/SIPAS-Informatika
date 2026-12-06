@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -330,8 +329,8 @@
 
 <p class="description">
     Admin dapat masuk untuk mengelola layanan surat akademik.
-    Mahasiswa dapat melacak pengajuan menggunakan kode surat
-    dan kode akses tanpa perlu login.
+    Mahasiswa dapat melacak seluruh pengajuan
+    surat menggunakan NIM tanpa perlu login.
 </p>
 
             <a href="login.php" class="button button-login">
