@@ -1,7 +1,7 @@
 
 /* =====================================
-   SIPAS INFORMATIKA - LOGIN PAGE
-   Ocean Blue Academic Design
+   SIPAS INFORMATIKA
+   LOGIN PAGE - OCEAN BLUE DESIGN
 ===================================== */
 
 * {
@@ -10,13 +10,25 @@
     box-sizing: border-box;
 }
 
+html {
+    width: 100%;
+    scroll-behavior: smooth;
+}
+
 body {
+    width: 100%;
     font-family: Arial, Helvetica, sans-serif;
     background: #EDF3FA;
     color: #243B53;
+    overflow-x: hidden;
 }
 
+/* =====================================
+   HALAMAN LOGIN
+===================================== */
+
 .login-page {
+    width: 100%;
     min-height: 100vh;
     display: flex;
     justify-content: center;
@@ -28,7 +40,7 @@ body {
         #EDF3FA;
 }
 
-/* Container utama */
+/* CONTAINER UTAMA */
 
 .login-container {
     width: 100%;
@@ -43,7 +55,7 @@ body {
 }
 
 /* =====================================
-   BAGIAN KIRI
+   BAGIAN KIRI - BANNER
 ===================================== */
 
 .login-banner {
@@ -137,7 +149,7 @@ body {
 }
 
 /* =====================================
-   BAGIAN KANAN
+   BAGIAN KANAN - FORM LOGIN
 ===================================== */
 
 .login-form-section {
@@ -151,9 +163,10 @@ body {
 .form-wrapper {
     width: 100%;
     max-width: 360px;
+    min-width: 0;
 }
 
-/* Heading */
+/* HEADING */
 
 .form-heading {
     text-align: center;
@@ -161,28 +174,41 @@ body {
 }
 
 .form-logo {
-    width: 100px;
-    height: 100px;
-    margin: 0 auto 15px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: transparent;
-    border: none;
-    box-shadow: none;
+    width: 75px !important;
+    height: 75px !important;
+    min-width: 75px !important;
+    min-height: 75px !important;
+    max-width: 75px !important;
+    max-height: 75px !important;
+    margin: 0 auto 15px !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
 }
 
 .form-logo img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
+    width: 75px !important;
+    height: 75px !important;
+    max-width: 75px !important;
+    max-height: 75px !important;
+    object-fit: contain !important;
 }
 
 .form-heading h2 {
+    display: inline-block;
+    overflow: hidden;
+    white-space: nowrap;
+    width: 0;
+    border-right: 3px solid #287FC1;
     font-size: 25px;
     color: #123B70;
     font-weight: 700;
     margin-bottom: 9px;
+    animation:
+        typing 2.5s steps(15, end) forwards,
+        blink 0.7s step-end infinite;
 }
 
 .form-heading p {
@@ -191,7 +217,31 @@ body {
     line-height: 1.7;
 }
 
-/* Form */
+/* ANIMASI TYPING */
+
+@keyframes typing {
+    from {
+        width: 0;
+    }
+
+    to {
+        width: 15ch;
+    }
+}
+
+@keyframes blink {
+    from, to {
+        border-color: transparent;
+    }
+
+    50% {
+        border-color: #287FC1;
+    }
+}
+
+/* =====================================
+   FORM INPUT
+===================================== */
 
 .form-group {
     margin-bottom: 21px;
@@ -206,7 +256,9 @@ body {
 }
 
 .form-group input {
+    display: block;
     width: 100%;
+    min-width: 0;
     height: 47px;
     padding: 0 15px;
     border: 1px solid #DCE5EF;
@@ -228,11 +280,13 @@ body {
     box-shadow: 0 0 0 3px rgba(40, 127, 193, 0.10);
 }
 
-/* Tombol Login */
+/* =====================================
+   TOMBOL LOGIN
+===================================== */
 
 .btn-login {
     width: 100%;
-    height: 48px;
+    min-height: 48px;
     margin-top: 8px;
     padding: 0 18px;
     border: none;
@@ -259,7 +313,9 @@ body {
     transform: translateY(-1px);
 }
 
-/* Pesan Error */
+/* =====================================
+   PESAN ERROR
+===================================== */
 
 .error-message {
     padding: 12px 14px;
@@ -271,7 +327,9 @@ body {
     margin-bottom: 20px;
 }
 
-/* Informasi */
+/* =====================================
+   INFORMASI LOGIN
+===================================== */
 
 .login-divider {
     display: flex;
@@ -325,38 +383,10 @@ body {
     line-height: 1.7;
 }
 
-/* Animasi Typing Selamat Datang */
-.form-heading h2 {
-    display: inline-block;
-    overflow: hidden;
-    white-space: nowrap;
-    width: 0;
-    border-right: 3px solid #287FC1;
-    animation:
-        typing 2.5s steps(15, end) forwards,
-        blink 0.7s step-end infinite;
-}
+/* =====================================
+   FOOTER LOGIN
+===================================== */
 
-@keyframes typing {
-    from {
-        width: 0;
-    }
-
-    to {
-        width: 15ch;
-    }
-}
-
-@keyframes blink {
-    from, to {
-        border-color: transparent;
-    }
-
-    50% {
-        border-color: #287FC1;
-    }
-}
-/* Footer Login */
 .login-footer {
     margin-top: 25px;
     text-align: center;
@@ -366,25 +396,270 @@ body {
     line-height: 1.8;
 }
 
-.form-logo {
-    width: 75px !important;
-    height: 75px !important;
-    min-width: 75px !important;
-    min-height: 75px !important;
-    max-width: 75px !important;
-    max-height: 75px !important;
-    margin: 0 auto 15px !important;
-    padding: 0 !important;
-    overflow: hidden !important;
-    background: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
+/* =====================================
+   RESPONSIVE TABLET
+===================================== */
+
+@media screen and (max-width: 800px) {
+
+    html,
+    body {
+        width: 100%;
+        overflow-x: hidden;
+    }
+
+    .login-page {
+        display: block;
+        width: 100%;
+        min-height: 100vh;
+        padding: 20px 14px;
+    }
+
+    .login-container {
+        display: grid;
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto;
+        width: 100%;
+        max-width: 480px;
+        min-height: 0;
+        margin: 0 auto;
+        border-radius: 15px;
+    }
+
+    /* BANNER */
+
+    .login-banner {
+        width: 100%;
+        min-width: 0;
+        min-height: 250px;
+        height: auto;
+    }
+
+    .banner-content {
+        width: 100%;
+        height: auto;
+        min-height: 250px;
+        padding: 22px 24px;
+    }
+
+    .banner-text {
+        margin-top: 20px;
+        margin-bottom: 17px;
+    }
+
+    .banner-subtitle {
+        font-size: 9px;
+        letter-spacing: 2px;
+        margin-bottom: 8px;
+    }
+
+    .banner-text h1 {
+        font-size: 27px;
+    }
+
+    .banner-line {
+        width: 42px;
+        height: 3px;
+        margin: 12px 0;
+    }
+
+    .banner-description {
+        max-width: 100%;
+        font-size: 11px;
+        line-height: 1.6;
+    }
+
+    .banner-footer {
+        font-size: 9px;
+        letter-spacing: 1.5px;
+    }
+
+    /* FORM */
+
+    .login-form-section {
+        display: flex;
+        width: 100%;
+        min-width: 0;
+        padding: 32px 24px;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .form-wrapper {
+        width: 100%;
+        max-width: 420px;
+    }
+
+    .form-heading {
+        margin-bottom: 26px;
+    }
+
+    .form-heading h2 {
+        font-size: 23px;
+    }
+
+    .form-heading p {
+        font-size: 11px;
+    }
+
+    .form-group {
+        margin-bottom: 17px;
+    }
+
+    .login-divider {
+        margin: 23px 0 18px;
+    }
+
+    .login-information {
+        padding: 12px;
+    }
 }
 
-.form-logo img {
-    width: 75px !important;
-    height: 75px !important;
-    max-width: 75px !important;
-    max-height: 75px !important;
-    object-fit: contain !important;
+/* =====================================
+   RESPONSIVE HP
+===================================== */
+
+@media screen and (max-width: 420px) {
+
+    .login-page {
+        display: block;
+        padding: 0;
+        background: #FFFFFF;
+    }
+
+    .login-container {
+        display: grid;
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto;
+        width: 100%;
+        max-width: 100%;
+        min-height: 100vh;
+        margin: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    /* BANNER GEDUNG */
+
+    .login-banner {
+        width: 100%;
+        min-height: 225px;
+        height: auto;
+        background-position: center;
+    }
+
+    .banner-content {
+        width: 100%;
+        height: auto;
+        min-height: 225px;
+        padding: 19px 20px 16px;
+    }
+
+    .banner-text {
+        margin-top: 18px;
+        margin-bottom: 14px;
+    }
+
+    .banner-text h1 {
+        font-size: 24px;
+        line-height: 1.25;
+    }
+
+    .banner-description {
+        font-size: 10px;
+        line-height: 1.6;
+    }
+
+    .banner-footer {
+        font-size: 9px;
+        letter-spacing: 1.2px;
+    }
+
+    /* FORM LOGIN */
+
+    .login-form-section {
+        display: flex;
+        width: 100%;
+        min-width: 0;
+        padding: 28px 20px 32px;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .form-wrapper {
+        width: 100%;
+        max-width: 420px;
+    }
+
+    .form-heading {
+        margin-bottom: 25px;
+    }
+
+    .form-heading h2 {
+        font-size: 21px;
+        max-width: 100%;
+    }
+
+    .form-heading p {
+        font-size: 11px;
+    }
+
+    .form-group {
+        margin-bottom: 17px;
+    }
+
+    .form-group label {
+        font-size: 12px;
+    }
+
+    .form-group input {
+        width: 100%;
+        height: 46px;
+        font-size: 13px;
+    }
+
+    .btn-login {
+        width: 100%;
+        min-height: 47px;
+    }
+
+    .login-divider {
+        margin: 23px 0 18px;
+    }
+
+    .login-information {
+        padding: 12px;
+    }
+
+    .login-information p {
+        font-size: 10px;
+    }
+
+    .login-footer {
+        font-size: 9px;
+        margin-top: 22px;
+    }
+}
+
+/* =====================================
+   HP SANGAT KECIL
+===================================== */
+
+@media screen and (max-width: 350px) {
+
+    .banner-content {
+        padding: 17px 16px;
+    }
+
+    .banner-text h1 {
+        font-size: 22px;
+    }
+
+    .login-form-section {
+        padding: 25px 16px 28px;
+    }
+
+    .form-heading h2 {
+        font-size: 19px;
+    }
 }
