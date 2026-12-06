@@ -12,6 +12,55 @@ if (
 
 require_once "../config/database.php";
 
+// Proses hapus riwayat pengajuan
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["hapus_pengajuan"])) {
+    $id_application = (int) $_POST["id_application"];
+
+    try {
+        // Cek apakah surat sudah diterbitkan
+        $cek = $conn->prepare("
+            SELECT COUNT(*)
+            FROM issued_letters
+            WHERE id_application = ?
+        ");
+        $cek->execute([$id_application]);
+
+        if ($cek->fetchColumn() > 0) {
+            header("Location: riwayat_pengajuan.php?pesan=terbit");
+            exit;
+        }
+
+        $conn->beginTransaction();
+
+        // Hapus catatan verifikasi
+        $hapus_log = $conn->prepare("
+            DELETE FROM approval_logs
+            WHERE id_application = ?
+        ");
+        $hapus_log->execute([$id_application]);
+
+        // Hapus pengajuan
+        $hapus = $conn->prepare("
+            DELETE FROM applications
+            WHERE id_application = ?
+        ");
+        $hapus->execute([$id_application]);
+
+        $conn->commit();
+
+        header("Location: riwayat_pengajuan.php?pesan=berhasil");
+        exit;
+
+    } catch (PDOException $e) {
+        if ($conn->inTransaction()) {
+            $conn->rollBack();
+        }
+
+        header("Location: riwayat_pengajuan.php?pesan=gagal");
+        exit;
+    }
+}
+
 $query = $conn->query("
     SELECT
         a.id_application,
@@ -43,21 +92,18 @@ $riwayat = $query->fetchAll(PDO::FETCH_ASSOC);
             margin-bottom: 25px;
         }
 
-        .page-heading h2 {
-            margin-bottom: 8px;
-        }
-
         .table-container {
             background: #fff;
             padding: 20px;
             border-radius: 12px;
             overflow-x: auto;
+            margin-top: 20px;
         }
 
         .data-table {
             width: 100%;
             border-collapse: collapse;
-            min-width: 850px;
+            min-width: 950px;
         }
 
         .data-table th,
@@ -65,6 +111,7 @@ $riwayat = $query->fetchAll(PDO::FETCH_ASSOC);
             padding: 14px 16px;
             text-align: left;
             border-bottom: 1px solid #eee;
+            font-size: 13px;
         }
 
         .data-table th {
@@ -91,40 +138,79 @@ $riwayat = $query->fetchAll(PDO::FETCH_ASSOC);
             background: #dce8ff;
         }
 
+        .btn-hapus {
+            display: inline-block;
+            padding: 7px 12px;
+            background: #FEE2E2;
+            color: #B91C1C;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            margin-left: 4px;
+        }
+
+        .btn-hapus:hover {
+            background: #FECACA;
+        }
+
         .status-label {
-    display: inline-block;
-    padding: 6px 12px;
-    border-radius: 20px;
-    font-size: 12px;
-    font-weight: 600;
-    background: #f1f3f5;
-    color: #555;
-}
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            background: #f1f3f5;
+            color: #555;
+        }
 
-.status-menunggu_verifikasi {
-    background: #fff4d6;
-    color: #946200;
-}
+        .status-menunggu_verifikasi {
+            background: #fff4d6;
+            color: #946200;
+        }
 
-.status-perlu_perbaikan {
-    background: #fff0e6;
-    color: #c45b16;
-}
+        .status-perlu_perbaikan {
+            background: #fff0e6;
+            color: #c45b16;
+        }
 
-.status-disetujui {
-    background: #e5f7ed;
-    color: #21834b;
-}
+        .status-disetujui {
+            background: #e5f7ed;
+            color: #21834b;
+        }
 
-.status-ditolak {
-    background: #feecec;
-    color: #c62828;
-}
+        .status-ditolak {
+            background: #feecec;
+            color: #c62828;
+        }
 
-.status-selesai {
-    background: #e8efff;
-    color: #2856b6;
-}
+        .status-selesai {
+            background: #e8efff;
+            color: #2856b6;
+        }
+
+        .pesan {
+            margin-top: 20px;
+            padding: 12px 15px;
+            border-radius: 7px;
+            font-size: 13px;
+        }
+
+        .pesan-berhasil {
+            background: #DCFCE7;
+            color: #166534;
+        }
+
+        .pesan-gagal {
+            background: #FEE2E2;
+            color: #991B1B;
+        }
+
+        .pesan-info {
+            background: #FEF3C7;
+            color: #92400E;
+        }
     </style>
 </head>
 <body>
@@ -132,18 +218,19 @@ $riwayat = $query->fetchAll(PDO::FETCH_ASSOC);
 <div class="sidebar">
     <div class="sidebar-header">
         <img
-    src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ9YcTImabDnZNSKtDQ6Tj8eE4NVcJenuOz9DLZuuYAXA&amp;s=10"
-    alt="Logo Informatika"
-    style="
-        width: 45px;
-        height: 45px;
-        object-fit: contain;
-        border-radius: 50%;
-        background: white;
-        padding: 3px;
-        box-sizing: border-box;
-    "
->
+            src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ9YcTImabDnZNSKtDQ6Tj8eE4NVcJenuOz9DLZuuYAXA&amp;s=10"
+            alt="Logo Informatika"
+            style="
+                width: 45px;
+                height: 45px;
+                object-fit: contain;
+                border-radius: 50%;
+                background: white;
+                padding: 3px;
+                box-sizing: border-box;
+            "
+        >
+
         <div>
             <h2>SIPAS</h2>
             <p>INFORMATIKA UNTAN</p>
@@ -204,6 +291,22 @@ $riwayat = $query->fetchAll(PDO::FETCH_ASSOC);
         </div>
     </header>
 
+    <?php if (isset($_GET["pesan"])): ?>
+        <?php if ($_GET["pesan"] === "berhasil"): ?>
+            <div class="pesan pesan-berhasil">
+                Riwayat pengajuan berhasil dihapus.
+            </div>
+        <?php elseif ($_GET["pesan"] === "terbit"): ?>
+            <div class="pesan pesan-info">
+                Riwayat tidak dapat dihapus karena surat sudah diterbitkan.
+            </div>
+        <?php else: ?>
+            <div class="pesan pesan-gagal">
+                Riwayat pengajuan gagal dihapus.
+            </div>
+        <?php endif; ?>
+    <?php endif; ?>
+
     <div class="table-container">
         <table class="data-table">
             <thead>
@@ -215,6 +318,7 @@ $riwayat = $query->fetchAll(PDO::FETCH_ASSOC);
                     <th>Tanggal Pengajuan</th>
                     <th>Status</th>
                     <th>Detail</th>
+                    <th>Aksi</th>
                 </tr>
             </thead>
 
@@ -229,11 +333,13 @@ $riwayat = $query->fetchAll(PDO::FETCH_ASSOC);
                             <td><?= htmlspecialchars($data["nim"] ?? "-"); ?></td>
                             <td><?= htmlspecialchars($data["jenis_surat"] ?? "-"); ?></td>
                             <td><?= htmlspecialchars($data["tanggal_pengajuan"]); ?></td>
+
                             <td>
                                 <span class="status-label status-<?= htmlspecialchars($data["status_pengajuan"]); ?>">
-    <?= htmlspecialchars(ucwords(str_replace("_", " ", $data["status_pengajuan"]))); ?>
-</span>
+                                    <?= htmlspecialchars(ucwords(str_replace("_", " ", $data["status_pengajuan"]))); ?>
+                                </span>
                             </td>
+
                             <td>
                                 <a
                                     href="detail_pengajuan.php?id=<?= (int) $data["id_application"]; ?>"
@@ -242,12 +348,34 @@ $riwayat = $query->fetchAll(PDO::FETCH_ASSOC);
                                     Lihat Detail
                                 </a>
                             </td>
+
+                            <td>
+                                <form
+                                    method="POST"
+                                    style="display:inline;"
+                                    onsubmit="return confirm('Yakin ingin menghapus riwayat pengajuan ini? Catatan verifikasi terkait juga akan dihapus.');"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="id_application"
+                                        value="<?= (int) $data["id_application"]; ?>"
+                                    >
+
+                                    <button
+                                        type="submit"
+                                        name="hapus_pengajuan"
+                                        class="btn-hapus"
+                                    >
+                                        Hapus
+                                    </button>
+                                </form>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
 
                 <?php else: ?>
                     <tr>
-                        <td colspan="7" style="text-align:center;">
+                        <td colspan="8" style="text-align:center;">
                             Belum ada riwayat pengajuan.
                         </td>
                     </tr>
