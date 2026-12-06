@@ -98,26 +98,10 @@ if ($id_letter_type === "lainnya") {
                 $id_user = $conn->lastInsertId();
             }
 
-            // Membuat kode surat dan kode akses
-$kode_surat = "SIPAS-" . date("Ymd") . "-" . strtoupper(bin2hex(random_bytes(3)));
-$kode_akses = strtoupper(bin2hex(random_bytes(4)));
-
-$kode_akses_hash = password_hash($kode_akses, PASSWORD_DEFAULT);
-
-$kode_akses_enkripsi = openssl_encrypt(
-    $kode_akses,
-    "AES-256-CBC",
-    hash("sha256", "KUNCI_RAHASIA_SIPAS", true),
-    0,
-    substr(hash("sha256", "IV_SIPAS_INFORMATIKA", true), 0, 16)
-);
-// Menyimpan pengajuan
+// Menyimpan pengajuan tanpa kode surat dan kode akses
 $insert_pengajuan = $conn->prepare("
     INSERT INTO applications
     (
-        kode_surat,
-        kode_akses_hash,
-        kode_akses_enkripsi,
         id_user,
         id_letter_type,
         jenis_surat_lainnya,
@@ -126,9 +110,6 @@ $insert_pengajuan = $conn->prepare("
     )
     VALUES
     (
-        :kode_surat,
-        :kode_akses_hash,
-        :kode_akses_enkripsi,
         :id_user,
         :id_letter_type,
         :jenis_surat_lainnya,
@@ -138,26 +119,19 @@ $insert_pengajuan = $conn->prepare("
 ");
 
 $insert_pengajuan->execute([
-    "kode_surat" => $kode_surat,
-    "kode_akses_hash" => $kode_akses_hash,
-    "kode_akses_enkripsi" => $kode_akses_enkripsi,
     "id_user" => $id_user,
     "id_letter_type" => $id_letter_type,
     "jenis_surat_lainnya" => $jenis_surat_lainnya ?: null,
     "tujuan" => $tujuan
 ]);
 
-            $conn->commit();
+$conn->commit();
 
-            // Menampilkan kode untuk diberikan kepada mahasiswa
-            $_SESSION["hasil_pengajuan"] = [
-                "kode_surat" => $kode_surat,
-                "kode_akses" => $kode_akses,
-                "nama" => $nama
-            ];
+// Menampilkan notifikasi keberhasilan
+$_SESSION["hasil_pengajuan"] = true;
 
-            header("Location: tambah_pengajuan.php?berhasil=1");
-            exit;
+header("Location: tambah_pengajuan.php?berhasil=1");
+exit;
 
         } catch (PDOException $e) {
 
@@ -382,17 +356,14 @@ if (isset($_GET["berhasil"]) && $hasil) {
         </div>
     </header>
 
-    <?php if ($hasil): ?>
-        <div class="hasil">
-            <strong>Pengajuan berhasil dibuat!</strong>
-            <p>Nama Mahasiswa: <strong><?= htmlspecialchars($hasil["nama"]) ?></strong></p>
-            <p>Kode Surat: <strong><?= htmlspecialchars($hasil["kode_surat"]) ?></strong></p>
-            <p>Kode Akses: <strong><?= htmlspecialchars($hasil["kode_akses"]) ?></strong></p>
-            <p class="catatan">
-                Simpan dan berikan kedua kode tersebut kepada mahasiswa untuk memantau pengajuan melalui menu Jejak Surat.
-            </p>
-        </div>
-    <?php endif; ?>
+<?php if ($hasil): ?>
+    <div class="hasil">
+        <strong>Pengajuan berhasil dibuat!</strong>
+        <p>
+            Data pengajuan surat mahasiswa berhasil disimpan ke dalam sistem.
+        </p>
+    </div>
+<?php endif; ?>
 
     <div class="form-container">
 
